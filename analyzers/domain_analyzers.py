@@ -1,13 +1,14 @@
 import asyncio
 from typing import Dict, Any
 from .base import BaseAnalyzer
-from config import config
 
 class DomainAnalyzer(BaseAnalyzer):
     """Analyzer for domains across multiple platforms"""
     
     async def analyze_all(self, domain: str) -> Dict[str, Any]:
         """Run all domain analysis platforms concurrently (only those with configured API keys)"""
+        from config import config
+        
         # Build task list based on configured API keys
         task_mapping = []
         
@@ -32,6 +33,7 @@ class DomainAnalyzer(BaseAnalyzer):
     
     async def virustotal(self, domain: str) -> Dict[str, Any]:
         """Check domain on VirusTotal"""
+        from config import config
         if not config.VIRUSTOTAL_API_KEY:
             return self._format_error_response("API key not configured")
         
@@ -73,6 +75,7 @@ class DomainAnalyzer(BaseAnalyzer):
     
     async def mxtoolbox(self, domain: str) -> Dict[str, Any]:
         """Check domain on MXToolbox"""
+        from config import config
         if not config.MXTOOLBOX_API_KEY:
             return self._format_success_response({
                 "dns_health": "Manual check required",

@@ -1,0 +1,24 @@
+# Trench SOC Tools - Streamlit Version
+# Python dependencies for threat intelligence analysis platform
+
+# Core Framework
+streamlit>=1.29.0
+
+# Async HTTP Requests
+aiohttp>=3.9.0
+
+# Data Processing
+pandas>=2.1.3
+
+# File Parsing
+openpyxl>=3.1.2          # Excel files (.xlsx, .xls)
+python-docx>=1.1.0       # Word documents (.docx)
+
+# Environment & Configuration
+python-dotenv>=1.0.0
+
+# Multi-part form data (for file uploads in analyzers if needed)
+python-multipart>=0.0.6
+
+# Optional: SQLAlchemy (if you want to add database support later)
+# sqlalchemy>=2.0.23

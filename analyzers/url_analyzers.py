@@ -1,13 +1,15 @@
 import asyncio
 from typing import Dict, Any
 from .base import BaseAnalyzer
-from config import config
+from datetime import datetime
 
 class URLAnalyzer(BaseAnalyzer):
     """Analyzer for URLs across multiple platforms"""
     
     async def analyze_all(self, url: str) -> Dict[str, Any]:
         """Run all URL analysis platforms concurrently (only those with configured API keys)"""
+        from config import config
+        
         # Build task list based on configured API keys
         task_mapping = []
         
@@ -32,6 +34,7 @@ class URLAnalyzer(BaseAnalyzer):
     
     async def virustotal(self, url: str) -> Dict[str, Any]:
         """Check URL on VirusTotal"""
+        from config import config
         if not config.VIRUSTOTAL_API_KEY:
             return self._format_error_response("API key not configured")
         
@@ -97,6 +100,7 @@ class URLAnalyzer(BaseAnalyzer):
     
     async def urlscan_io(self, url: str) -> Dict[str, Any]:
         """Check URL on URLScan.io"""
+        from config import config
         if not config.URLSCAN_API_KEY:
             return self._format_error_response("API key not configured")
         
@@ -118,20 +122,33 @@ class URLAnalyzer(BaseAnalyzer):
         if not scan_uuid:
             return self._format_error_response("Failed to get scan UUID")
         
-        # Wait a bit for scan to complete (in production, you'd poll)
-        await asyncio.sleep(5)
-        
-        # Get results
+        # Poll for results with retries (URLScan typically takes 10-30 seconds)
         result_url = f"https://urlscan.io/api/v1/result/{scan_uuid}/"
-        result = await self._make_request(result_url)
+        max_retries = 6  # Total wait time: up to 30 seconds
+        retry_delay = 5  # Wait 5 seconds between retries
         
-        if "error" in result:
-            return self._format_success_response({
-                "status": "Scan initiated",
-                "scan_id": scan_uuid,
-                "note": "Scan in progress, check back in a few moments",
-                "report_link": f"https://urlscan.io/result/{scan_uuid}/"
-            }, "unknown")
+        result = None
+        for attempt in range(max_retries):
+            await asyncio.sleep(retry_delay)
+            result = await self._make_request(result_url)
+            
+            # If successful, break the loop
+            if "error" not in result and result.get("verdicts"):
+                break
+        
+        # If still not ready after all retries, return in-progress status with N/A
+        if not result or "error" in result or not result.get("verdicts"):
+            return {
+                "status": "N/A",
+                "data": {
+                    "scan_status": "In Progress",
+                    "scan_id": scan_uuid,
+                    "note": "URLScan analysis takes 10-30 seconds. Visit the report link to check status.",
+                    "report_link": f"https://urlscan.io/result/{scan_uuid}/"
+                },
+                "threat_level": "unknown",
+                "timestamp": datetime.now().isoformat()
+            }
         
         verdicts = result.get("verdicts", {})
         overall = verdicts.get("overall", {})

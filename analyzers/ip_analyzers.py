@@ -17,8 +17,9 @@ class IPAnalyzer(BaseAnalyzer):
             task_mapping.append(("virustotal", self.virustotal(ip)))
         if config.ABUSEIPDB_API_KEY:
             task_mapping.append(("abuseipdb", self.abuseipdb(ip)))
-        if config.IBM_XFORCE_API_KEY:
-            task_mapping.append(("ibm_xforce", self.ibm_xforce(ip)))
+        # IBM XForce disabled - credentials are invalid
+        # if config.IBM_XFORCE_API_KEY:
+        #     task_mapping.append(("ibm_xforce", self.ibm_xforce(ip)))
         if config.MXTOOLBOX_API_KEY:
             task_mapping.append(("mxtoolbox", self.mxtoolbox(ip)))
         if config.ALIENVAULT_API_KEY:
@@ -119,8 +120,10 @@ class IPAnalyzer(BaseAnalyzer):
         score = data.get("abuseConfidenceScore", 0)
         total_reports = data.get("totalReports", 0)
         
-        # More accurate threat classification
-        if score > 75 or total_reports > 10:
+        # More accurate threat classification based on score
+        if score == 0 and total_reports == 0:
+            threat_level = "clean"
+        elif score > 75 or total_reports > 10:
             threat_level = "malicious"
         elif score > 10 or total_reports > 0:
             threat_level = "suspicious"
@@ -194,7 +197,7 @@ class IPAnalyzer(BaseAnalyzer):
         }, "unknown")
     
     async def mxtoolbox(self, ip: str) -> Dict[str, Any]:
-        """Check IP on MXToolbox"""
+        """Check IP on MXToolbox (supports both IPv4 and IPv6)"""
         if not config.MXTOOLBOX_API_KEY:
             return self._format_success_response({
                 "blacklist_check": "Manual check required",

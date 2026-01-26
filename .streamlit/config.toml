@@ -1,0 +1,38 @@
+# Streamlit Configuration
+# This file configures the theme and behavior of the Streamlit app
+
+[theme]
+# Primary color for interactive elements (blue)
+primaryColor = "#3b82f6"
+
+# Background color (dark navy blue - matching SOC theme)
+backgroundColor = "#0f172a"
+
+# Secondary background color for sidebar and containers
+secondaryBackgroundColor = "#1e293b"
+
+# Text color (light gray/white)
+textColor = "#f1f5f9"
+
+# Font family
+font = "sans serif"
+
+[server]
+# Server configuration
+headless = true
+enableCORS = true
+enableXsrfProtection = true
+
+# File watcher configuration
+fileWatcherType = "auto"
+
+[browser]
+# Automatically open browser on startup
+gatherUsageStats = false
+
+[runner]
+# Magic commands
+magicEnabled = true
+
+# Fast rerun on file changes
+fastReruns = true

@@ -1,13 +1,14 @@
 import asyncio
 from typing import Dict, Any
 from .base import BaseAnalyzer
-from config import config
 
 class HashAnalyzer(BaseAnalyzer):
     """Analyzer for file hashes across multiple platforms"""
     
     async def analyze_all(self, hash_value: str) -> Dict[str, Any]:
         """Run all hash analysis platforms concurrently (only those with configured API keys)"""
+        from config import config
+        
         # Build task list based on configured API keys
         task_mapping = []
         
@@ -32,6 +33,7 @@ class HashAnalyzer(BaseAnalyzer):
     
     async def virustotal(self, hash_value: str) -> Dict[str, Any]:
         """Check hash on VirusTotal"""
+        from config import config
         if not config.VIRUSTOTAL_API_KEY:
             return self._format_error_response("API key not configured")
         
@@ -74,31 +76,39 @@ class HashAnalyzer(BaseAnalyzer):
         }, threat_level)
     
     async def hybrid_analysis(self, hash_value: str) -> Dict[str, Any]:
-        """Check hash on Hybrid Analysis"""
+        """Check hash on Hybrid Analysis (SHA256 only)"""
+        from config import config
         if not config.HYBRID_ANALYSIS_API_KEY:
             return self._format_error_response("API key not configured")
         
-        # Hybrid Analysis API endpoint
-        url = f"https://www.hybrid-analysis.com/api/v2/search/hash"
+        # Hybrid Analysis only supports SHA256
+        if len(hash_value) != 64:
+            return self._format_error_response("Hybrid Analysis only supports SHA256 hashes (64 characters)")
+        
+        # Hybrid Analysis API endpoint - use direct hash lookup
+        url = f"https://www.hybrid-analysis.com/api/v2/overview/{hash_value}"
         headers = {
             "api-key": config.HYBRID_ANALYSIS_API_KEY,
-            "User-Agent": "Falcon Sandbox"
+            "User-Agent": "Falcon Sandbox",
+            "accept": "application/json"
         }
         
-        # Using POST for hash search
-        response = await self._make_request(url, headers=headers, method="POST", data={"hash": hash_value})
+        # Using GET for hash overview
+        response = await self._make_request(url, headers=headers, method="GET")
         
         if "error" in response:
             return self._format_error_response(response["error"])
         
-        if not response or len(response) == 0:
-            return self._format_error_response("Hash not found")
+        # Handle not found case
+        if not response or response.get("response_code") == 0:
+            return self._format_success_response({
+                "status": "Not found",
+                "note": "Hash not analyzed yet in Hybrid Analysis",
+                "report_link": f"https://www.hybrid-analysis.com/sample/{hash_value}"
+            }, "unknown")
         
-        # Get first result
-        result = response[0] if isinstance(response, list) else response
-        
-        threat_score = result.get("threat_score", 0)
-        verdict = result.get("verdict", "unknown")
+        threat_score = response.get("threat_score", 0)
+        verdict = response.get("verdict", "unknown")
         
         threat_level = "malicious" if verdict == "malicious" or threat_score > 70 else \
                       ("suspicious" if verdict == "suspicious" or threat_score > 30 else "clean")
@@ -106,12 +116,12 @@ class HashAnalyzer(BaseAnalyzer):
         return self._format_success_response({
             "threat_score": f"{threat_score}/100",
             "verdict": verdict.capitalize(),
-            "environment": result.get("environment_description", "N/A"),
-            "analysis_date": result.get("analysis_start_time", "N/A"),
-            "file_type": result.get("type", "Unknown"),
-            "file_size": f"{result.get('size', 0) / 1024:.2f} KB",
-            "av_detect": result.get("av_detect", "0%"),
-            "vx_family": result.get("vx_family", "None"),
+            "environment": response.get("environment_description", "N/A"),
+            "analysis_date": response.get("analysis_start_time", "N/A"),
+            "file_type": response.get("type", "Unknown"),
+            "file_size": f"{response.get('size', 0) / 1024:.2f} KB" if response.get('size') else "N/A",
+            "av_detect": response.get("av_detect", "0%"),
+            "vx_family": response.get("vx_family", "None"),
             "report_link": f"https://www.hybrid-analysis.com/sample/{hash_value}"
         }, threat_level)
     
